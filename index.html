@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SIT · Story-Check</title>
+<style>
+  :root { --bg:#0B1220; --panel:#111A2E; --line:#1C2740; --txt:#E2E8F0; --mute:#8091AD; --up:#22C55E; --amber:#F59E0B; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:22px 16px 40px; }
+  .brand { color:#3B4B6B; font-size:12px; font-weight:700; letter-spacing:.08em; }
+  h1 { font-size:26px; margin:6px 0 2px; }
+  h1 span { color:var(--mute); font-size:16px; font-weight:400; margin-left:6px; }
+  .facts { color:var(--mute); margin:0 0 18px; font-size:15px; }
+  .facts b { color:var(--txt); }
+  .step { font-size:13px; color:var(--mute); text-transform:uppercase; letter-spacing:.06em; margin:18px 0 8px; }
+  .ai { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ai a, .ai button, .copy { display:flex; align-items:center; justify-content:center; gap:8px; min-height:52px;
+    border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--txt); font:600 16px inherit;
+    font-family:inherit; text-decoration:none; cursor:pointer; }
+  .ai a:active, .ai button:active, .copy:active { transform:scale(.98); }
+  .copy { width:100%; margin-top:10px; background:transparent; }
+  .hint { color:var(--mute); font-size:13px; margin:8px 2px 0; }
+  details { margin-top:20px; background:var(--panel); border-radius:12px; padding:10px 14px; }
+  summary { cursor:pointer; color:var(--mute); font-size:14px; }
+  textarea { width:100%; min-height:300px; margin-top:10px; background:var(--bg); color:var(--txt); border:1px solid var(--line);
+    border-radius:8px; padding:10px; font:14px/1.45 inherit; font-family:inherit; resize:vertical; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--up); color:#06210f;
+    font-weight:700; padding:10px 18px; border-radius:20px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  footer { color:#3B4B6B; font-size:12px; margin-top:26px; }
+  .empty { color:var(--amber); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">SMART INVESTMENT TICKER</div>
+  <h1 id="title">Story-Check</h1>
+  <p class="facts" id="facts"></p>
+
+  <div class="step">An deine KI weiterleiten</div>
+  <div class="ai">
+    <a id="gpt" target="_blank" rel="noopener">ChatGPT</a>
+    <a id="claude" target="_blank" rel="noopener">Claude</a>
+    <a id="pplx" target="_blank" rel="noopener">Perplexity</a>
+    <button id="gemini" type="button">Gemini</button>
+  </div>
+  <p class="hint">Der Prompt steht danach im Eingabefeld – nur noch senden. Bei Gemini wird er kopiert: einmal einfügen.</p>
+  <button class="copy" id="copy" type="button">📋 Prompt kopieren (andere KI)</button>
+
+  <details>
+    <summary>Prompt ansehen oder anpassen</summary>
+    <textarea id="prompt" spellcheck="false"></textarea>
+  </details>
+  <footer>Die KI kann sich irren – wichtige Fakten selbst nachlesen. Keine Anlageberatung.</footer>
+</main>
+<div class="toast" id="toast">Prompt kopiert</div>
+<script>
+const TEMPLATE = ["Du bist ein kritischer Aktienanalyst. Die Aktie {n} ({t}) liegt rund {dd} % unter ihrem 52-Wochen-Hoch (Stand {d}).", "Mein Screener sieht die Ursache bei: {ur}.", "", "Kennzahlen laut Screener (bitte zuerst prüfen und korrigieren, falls sie nicht stimmen):", "- KGV {kgv} (eigener 10-Jahres-Durchschnitt {kgvd})", "- Operative Marge {m} % im letzten Quartal (Vorjahresquartal {m4} %)", "- Gewinn je Aktie {e} $ im letzten Quartal (Vorjahresquartal {e4} $)", "- Umsatzwachstum {s3} % pro Jahr über 3 Jahre", "- Gewinnschätzung der Analysten {sc} % gegenüber vor 90 Tagen", "", "Bitte prüfe:", "1. Was ist der konkrete Grund für den Kursrückgang (Quartalszahlen, Prognose, Management, Wettbewerb, Klagen, Regulierung, Branchentrend)? Nenne Quellen mit Datum.", "2. Ist das Problem vorübergehend oder dauerhaft? Ist das Geschäftsmodell bedroht – ist das eine Value Trap?", "3. Wie haben sich Umsatz, Gewinn, Marge, freier Cashflow und Schulden in den letzten 4–8 Quartalen entwickelt, und was erwarten Analysten?", "4. Ist die Bewertung (KGV, KUV, Free-Cashflow-Rendite) im Vergleich zur eigenen Historie und zu Wettbewerbern jetzt günstig?", "5. Was müsste passieren, damit die Aktie wieder steigt – und was wäre ein Warnsignal zum Aussteigen?", "", "Fasse am Ende zusammen: Kaufgelegenheit, abwarten oder Finger weg – mit Begründung in drei Sätzen. Sei skeptisch und nenne auch die stärksten Gegenargumente."];
+const p = new URLSearchParams(location.hash.slice(1));
+const d = Object.fromEntries(p.entries());
+const ph = /\{(\w+)\}/g;
+function fill(tpl, data) {
+  return tpl.filter(line => [...line.matchAll(ph)].every(m => (data[m[1]] || "").trim()))
+            .map(line => line.replace(ph, (_, k) => data[k])).join("\n");
+}
+const ta = document.getElementById("prompt");
+if (d.t) {
+  document.getElementById("title").innerHTML = `${d.t}<span>${(d.n || "").replace(/</g, "")}</span>`;
+  const parts = [];
+  if (d.dd) parts.push(`<b>−${d.dd} %</b> vom Hoch`);
+  if (d.kgv) parts.push(`KGV <b>${d.kgv}</b>` + (d.kgvd ? ` statt Ø ${d.kgvd}` : ""));
+  if (d.ur) parts.push(`Ursache <b>${d.ur.replace(/</g, "")}</b>`);
+  document.getElementById("facts").innerHTML = parts.join(" · ");
+  ta.value = fill(TEMPLATE, d);
+} else {
+  document.getElementById("facts").innerHTML = '<span class="empty">Keine Aktie im Link – bitte den Knopf in der Meldung nutzen.</span>';
+  ta.value = fill(TEMPLATE, {});
+}
+const text = () => ta.value;
+const enc = () => encodeURIComponent(text());
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 1600); }
+async function copy() {
+  try { await navigator.clipboard.writeText(text()); }
+  catch (e) { ta.closest("details").open = true; ta.select(); document.execCommand("copy"); }
+  toast("Prompt kopiert");
+}
+const set = () => {
+  document.getElementById("gpt").href = "https://chatgpt.com/?q=" + enc();
+  document.getElementById("claude").href = "https://claude.ai/new?q=" + enc();
+  document.getElementById("pplx").href = "https://www.perplexity.ai/search?q=" + enc();
+};
+set(); ta.addEventListener("input", set);
+document.getElementById("copy").onclick = copy;
+document.getElementById("gemini").onclick = () => { copy(); window.open("https://gemini.google.com/app", "_blank"); };
+</script>
+</body>
+</html>
