@@ -58,7 +58,7 @@
 </main>
 <div class="toast" id="toast">Prompt kopiert</div>
 <script>
-const TEMPLATE = ["Du bist ein kritischer Aktienanalyst. Die Aktie {n} ({t}) liegt rund {dd} % unter ihrem 52-Wochen-Hoch (Stand {d}).", "Mein Screener sieht die Ursache bei: {ur}.", "", "Kennzahlen laut Screener (bitte zuerst prüfen und korrigieren, falls sie nicht stimmen):", "- KGV {kgv} (eigener 10-Jahres-Durchschnitt {kgvd})", "- Operative Marge {m} % im letzten Quartal (Vorjahresquartal {m4} %)", "- Gewinn je Aktie {e} $ im letzten Quartal (Vorjahresquartal {e4} $)", "- Umsatzwachstum {s3} % pro Jahr über 3 Jahre", "- Gewinnschätzung der Analysten {sc} % gegenüber vor 90 Tagen", "", "Bitte prüfe:", "1. Was ist der konkrete Grund für den Kursrückgang (Quartalszahlen, Prognose, Management, Wettbewerb, Klagen, Regulierung, Branchentrend)? Nenne Quellen mit Datum.", "2. Ist das Problem vorübergehend oder dauerhaft? Ist das Geschäftsmodell bedroht – ist das eine Value Trap?", "3. Wie haben sich Umsatz, Gewinn, Marge, freier Cashflow und Schulden in den letzten 4–8 Quartalen entwickelt, und was erwarten Analysten?", "4. Ist die Bewertung (KGV, KUV, Free-Cashflow-Rendite) im Vergleich zur eigenen Historie und zu Wettbewerbern jetzt günstig?", "5. Was müsste passieren, damit die Aktie wieder steigt – und was wäre ein Warnsignal zum Aussteigen?", "", "Fasse am Ende zusammen: Kaufgelegenheit, abwarten oder Finger weg – mit Begründung in drei Sätzen. Sei skeptisch und nenne auch die stärksten Gegenargumente."];
+const TEMPLATES = {"s": ["Du bist ein kritischer Aktienanalyst. Die Aktie {n} ({t}) liegt rund {dd} % unter ihrem 52-Wochen-Hoch (Stand {d}).", "Mein Screener sieht die Ursache bei: {ur}.", "", "Kennzahlen laut Screener (bitte zuerst prüfen und korrigieren, falls sie nicht stimmen):", "- KGV {kgv} (eigener 10-Jahres-Durchschnitt {kgvd})", "- Operative Marge {m} % im letzten Quartal (Vorjahresquartal {m4} %)", "- Gewinn je Aktie {e} $ im letzten Quartal (Vorjahresquartal {e4} $)", "- Umsatzwachstum {s3} % pro Jahr über 3 Jahre", "- Gewinnschätzung der Analysten {sc} % gegenüber vor 90 Tagen", "", "Bitte prüfe:", "1. Was ist der konkrete Grund für den Kursrückgang (Quartalszahlen, Prognose, Management, Wettbewerb, Klagen, Regulierung, Branchentrend)? Nenne Quellen mit Datum.", "2. Ist das Problem vorübergehend oder dauerhaft? Ist das Geschäftsmodell bedroht – ist das eine Value Trap?", "3. Wie haben sich Umsatz, Gewinn, Marge, freier Cashflow und Schulden in den letzten 4–8 Quartalen entwickelt, und was erwarten Analysten?", "4. Ist die Bewertung (KGV, KUV, Free-Cashflow-Rendite) im Vergleich zur eigenen Historie und zu Wettbewerbern jetzt günstig?", "5. Was müsste passieren, damit die Aktie wieder steigt – und was wäre ein Warnsignal zum Aussteigen?", "", "Fasse am Ende zusammen: Kaufgelegenheit, abwarten oder Finger weg – mit Begründung in drei Sätzen. Sei skeptisch und nenne auch die stärksten Gegenargumente."], "a": ["Du bist ein nüchterner Aktienanalyst. Die Aktie {n} ({t}) bricht gerade nach oben aus (Setup: {st}): Kurs {p} $, {o} % über dem Pivot {pv} $, Volumen {v}× des Durchschnitts, Kaufzone bis {zb} $ (Stand {d}).", "", "Gib mir einen Kurzcheck vor dem Kauf, höchstens 12 Sätze:", "1. Was macht das Unternehmen? Hauptprodukte, wichtigste Kunden und Märkte, womit verdient es sein Geld – in 2–3 Sätzen.", "2. Zahlen: Wie haben sich Umsatz und Gewinn je Aktie in den letzten Quartalen entwickelt, wie hoch ist die Bewertung (KGV) im Vergleich zur eigenen Historie? Wann kommen die nächsten Quartalszahlen?", "3. Gibt es einen konkreten Anlass für den Ausbruch (Zahlen, Prognose, Auftrag, Übernahme, Branchennews)? Mit Datum und Quelle.", "4. Das größte Risiko in einem Satz.", "", "Fazit in einem Satz: Passt das Gesamtbild zum Ausbruch – ja, mit Vorbehalt oder nein? Sei kritisch, keine Werbesprache."]};
 const p = new URLSearchParams(location.hash.slice(1));
 const CAUSE = {"markt": "Markt", "branche": "Branche", "firma": "Firma"}, ZUSATZ = {"einbruch": " – zusätzlich eigener Einbruch: die Aktie fiel deutlich stärker als ihre Branche", "schleichend": " – schleichend, Markt und Branche sind stabil"};
 const d = Object.fromEntries(p.entries());
@@ -68,8 +68,18 @@ function fill(tpl, data) {
   return tpl.filter(line => [...line.matchAll(ph)].every(m => (data[m[1]] || "").trim()))
             .map(line => line.replace(ph, (_, k) => data[k])).join("\n");
 }
+const TEMPLATE = TEMPLATES[d.k] || TEMPLATES.s;
 const ta = document.getElementById("prompt");
-if (d.t) {
+const clean = s => (s || "").replace(/</g, "");
+if (d.t && d.k === "a") {
+  document.title = "SIT · Kurzcheck";
+  document.getElementById("title").innerHTML = `${clean(d.t)}<span>${clean(d.n)}</span>`;
+  const parts = ["<b>Ausbruch</b>" + (d.st ? " · " + clean(d.st) : "")];
+  if (d.o) parts.push(`<b>${clean(d.o)} %</b> über Pivot ${clean(d.pv)}`);
+  if (d.v) parts.push(`Volumen <b>${clean(d.v)}×</b>`);
+  document.getElementById("facts").innerHTML = parts.join(" · ");
+  ta.value = fill(TEMPLATE, d);
+} else if (d.t) {
   document.getElementById("title").innerHTML = `${d.t}<span>${(d.n || "").replace(/</g, "")}</span>`;
   const parts = [];
   if (d.dd) parts.push(`<b>−${d.dd} %</b> vom Hoch`);
