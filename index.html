@@ -60,7 +60,9 @@
 <script>
 const TEMPLATE = ["Du bist ein kritischer Aktienanalyst. Die Aktie {n} ({t}) liegt rund {dd} % unter ihrem 52-Wochen-Hoch (Stand {d}).", "Mein Screener sieht die Ursache bei: {ur}.", "", "Kennzahlen laut Screener (bitte zuerst prüfen und korrigieren, falls sie nicht stimmen):", "- KGV {kgv} (eigener 10-Jahres-Durchschnitt {kgvd})", "- Operative Marge {m} % im letzten Quartal (Vorjahresquartal {m4} %)", "- Gewinn je Aktie {e} $ im letzten Quartal (Vorjahresquartal {e4} $)", "- Umsatzwachstum {s3} % pro Jahr über 3 Jahre", "- Gewinnschätzung der Analysten {sc} % gegenüber vor 90 Tagen", "", "Bitte prüfe:", "1. Was ist der konkrete Grund für den Kursrückgang (Quartalszahlen, Prognose, Management, Wettbewerb, Klagen, Regulierung, Branchentrend)? Nenne Quellen mit Datum.", "2. Ist das Problem vorübergehend oder dauerhaft? Ist das Geschäftsmodell bedroht – ist das eine Value Trap?", "3. Wie haben sich Umsatz, Gewinn, Marge, freier Cashflow und Schulden in den letzten 4–8 Quartalen entwickelt, und was erwarten Analysten?", "4. Ist die Bewertung (KGV, KUV, Free-Cashflow-Rendite) im Vergleich zur eigenen Historie und zu Wettbewerbern jetzt günstig?", "5. Was müsste passieren, damit die Aktie wieder steigt – und was wäre ein Warnsignal zum Aussteigen?", "", "Fasse am Ende zusammen: Kaufgelegenheit, abwarten oder Finger weg – mit Begründung in drei Sätzen. Sei skeptisch und nenne auch die stärksten Gegenargumente."];
 const p = new URLSearchParams(location.hash.slice(1));
+const CAUSE = {"markt": "Markt", "branche": "Branche", "firma": "Firma"}, ZUSATZ = {"einbruch": " – zusätzlich eigener Einbruch: die Aktie fiel deutlich stärker als ihre Branche", "schleichend": " – schleichend, Markt und Branche sind stabil"};
 const d = Object.fromEntries(p.entries());
+d.ur = CAUSE[d.u] ? CAUSE[d.u] + (ZUSATZ[d.z] || "") : "";
 const ph = /\{(\w+)\}/g;
 function fill(tpl, data) {
   return tpl.filter(line => [...line.matchAll(ph)].every(m => (data[m[1]] || "").trim()))
@@ -72,7 +74,7 @@ if (d.t) {
   const parts = [];
   if (d.dd) parts.push(`<b>−${d.dd} %</b> vom Hoch`);
   if (d.kgv) parts.push(`KGV <b>${d.kgv}</b>` + (d.kgvd ? ` statt Ø ${d.kgvd}` : ""));
-  if (d.ur) parts.push(`Ursache <b>${d.ur.replace(/</g, "")}</b>`);
+  if (CAUSE[d.u]) parts.push(`Ursache <b>${CAUSE[d.u]}</b>` + (d.z === "einbruch" ? " ⚠️ eigener Einbruch" : d.z === "schleichend" ? " 🔎 schleichend" : ""));
   document.getElementById("facts").innerHTML = parts.join(" · ");
   ta.value = fill(TEMPLATE, d);
 } else {
